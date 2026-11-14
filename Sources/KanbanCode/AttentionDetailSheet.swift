@@ -104,6 +104,7 @@ struct AttentionDetailPresenter: ViewModifier {
                     }
                 }
             }
+            .modifier(OnHoldDatePickerPresenter(store: store))
     }
 }
 
