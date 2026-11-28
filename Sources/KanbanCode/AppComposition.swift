@@ -72,6 +72,11 @@ final class AppComposition {
             appVersion: AppServices.appVersion
         )
         AppServices.tmux = tmux
+        // Sessions that outlived the last run get the Mac-style terminal
+        // options too, not only the ones created from now on.
+        if MacTerminalBehaviour.enabledInSettings() {
+            Task { await tmux.local.applyTerminalBehaviour(enabled: true) }
+        }
         AppServices.remoteRegistry = remoteRegistry
         AppServices.boxdSupervisor = supervisor
 

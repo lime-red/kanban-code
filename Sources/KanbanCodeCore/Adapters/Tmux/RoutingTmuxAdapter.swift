@@ -49,6 +49,15 @@ public final class RoutingTmuxAdapter: TmuxManagerPort, @unchecked Sendable {
         return remote
     }
 
+    /// Applies the Mac-style terminal switch to the local tmux server and
+    /// to the tmux of every connected machine.
+    public func applyTerminalBehaviour(enabled: Bool) async {
+        await local.applyTerminalBehaviour(enabled: enabled)
+        for machine in registry.machineNames where registry.state(of: machine)?.isConnected == true {
+            await registry.tmux(for: machine)?.applyTerminalBehaviour(enabled: enabled)
+        }
+    }
+
     public func isRemote(_ sessionName: String) -> Bool {
         registry.machine(forSession: sessionName) != nil
     }
