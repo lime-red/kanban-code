@@ -48,6 +48,12 @@ struct NewTaskDialog: View {
 
     private static let customPathSentinel = "__custom__"
 
+    /// The unsent prompt, kept on disk while it is typed (#45).
+    private let draftStore = NewTaskDraftStore()
+    @State private var draftSave: Task<Void, Never>?
+    /// When the prompt shown was restored from an earlier, unsent draft.
+    @State private var restoredDraftAt: Date?
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("New Task")
@@ -69,6 +75,18 @@ struct NewTaskDialog: View {
                 onSubmit: submitForm,
                 onEscape: { isPresented = false }
             )
+
+            if let restoredDraftAt {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.uturn.backward.circle")
+                    Text("Restored your unsent prompt from \(restoredDraftAt.formatted(date: .abbreviated, time: .shortened))")
+                    Spacer()
+                    Button("Discard") { discardDraft() }
+                        .buttonStyle(.link)
+                }
+                .font(.app(.caption))
+                .foregroundStyle(.secondary)
+            }
 
             // Where the card runs comes first: a machine offers its own
             // project folders.
@@ -224,6 +242,11 @@ struct NewTaskDialog: View {
         .padding(20)
         .frame(width: 450)
         .onAppear {
+            if prompt.isEmpty, let draft = draftStore.load() {
+                prompt = draft.prompt
+                if title.isEmpty { title = draft.title }
+                restoredDraftAt = draft.savedAt
+            }
             if let defaultPath = defaultProjectPath,
                projects.contains(where: { $0.path == defaultPath }) {
                 selectedProjectPath = defaultPath
@@ -256,7 +279,9 @@ struct NewTaskDialog: View {
         .onReceive(NotificationCenter.default.publisher(for: .kanbanCodeSettingsChanged)) { _ in
             Task { await reloadServices() }
         }
+        .onChange(of: title) { scheduleDraftSave() }
         .onChange(of: prompt) {
+            scheduleDraftSave()
             if !commandEdited { command = commandPreview }
         }
         .onChange(of: createWorktree) {
@@ -424,7 +449,31 @@ struct NewTaskDialog: View {
         deliver()
     }
 
+    /// Saves the draft half a second after the last keystroke. Cancel and
+    /// Escape keep it: the next New Task brings it back, with Discard.
+    private func scheduleDraftSave() {
+        draftSave?.cancel()
+        let draft = NewTaskDraft(title: title, prompt: prompt)
+        let store = draftStore
+        draftSave = Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled else { return }
+            store.save(draft)
+        }
+    }
+
+    private func discardDraft() {
+        draftSave?.cancel()
+        draftStore.clear()
+        prompt = ""
+        title = ""
+        restoredDraftAt = nil
+    }
+
     private func deliver() {
+        // The card holds the prompt from here on.
+        draftSave?.cancel()
+        draftStore.clear()
         let proj = resolvedProjectPath
         let titleOrNil = title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : title.trimmingCharacters(in: .whitespacesAndNewlines)
         if let proj { lastSelectedProjectPath = proj }
