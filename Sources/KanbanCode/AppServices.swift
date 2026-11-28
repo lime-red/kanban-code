@@ -216,6 +216,16 @@ enum AppServices {
         remoteRegistry?.machine(forSession: sessionName)
     }
 
+    /// The machine a terminal attaches on: the registry's (it follows the
+    /// machine), or, until the machine has connected and listed its
+    /// sessions, the one the card records (#46).
+    @MainActor
+    static func attachMachine(forSession sessionName: String) -> String? {
+        if let machine = machine(forSession: sessionName) { return machine }
+        return AppComposition.shared.store.state.links.values
+            .lazy.compactMap { $0.recordedMachine(forSession: sessionName) }.first
+    }
+
     /// Machines with a resume in flight, so a second click does not start a
     /// second one, or print the line twice.
     nonisolated(unsafe) private static var resumingMachines: Set<String> = []

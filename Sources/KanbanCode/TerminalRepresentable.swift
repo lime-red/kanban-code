@@ -1004,12 +1004,12 @@ final class TerminalCache {
            let peerScript = AppServices.peerAttachScript(machineId: peer.machineId, cardId: peer.cardId, session: sessionName) {
             // Another master runs the card: its terminal streams from there.
             script = peerScript
-        } else if let machine = AppServices.machine(forSession: sessionName),
+        } else if let machine = AppServices.attachMachine(forSession: sessionName),
                   let rushId = RushSessionName.rushId(fromName: sessionName),
                   let target = AppServices.sshTargets[machine] {
             script = Self.remoteRushScript(
                 target: target, id: rushId, readyMarker: AppServices.remoteReadyMarkerPath(for: sessionName))
-        } else if let machine = AppServices.machine(forSession: sessionName) {
+        } else if let machine = AppServices.attachMachine(forSession: sessionName) {
             script = Self.remoteAttachScript(
                 boxd: AppServices.boxdPath,
                 machine: machine,

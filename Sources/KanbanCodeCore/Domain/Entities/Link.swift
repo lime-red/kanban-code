@@ -1070,3 +1070,17 @@ public enum OnHoldDateParser {
         return calendar.startOfDay(for: date)
     }
 }
+
+extension Link {
+    /// The machine the card says hosts its terminal `sessionName`, when the
+    /// card runs on a boxd or ssh machine. The app learns where a session
+    /// lives from the machine itself once it connects. A terminal that opens
+    /// before that (the drawer, right after a restart) asks the card instead,
+    /// so it attaches on the machine rather than looking for a local session
+    /// that was never there (#46).
+    public func recordedMachine(forSession sessionName: String) -> String? {
+        guard isRemote, let remote, remote.mode == .boxd, !remote.machineName.isEmpty,
+              tmuxLink?.allSessionNames.contains(sessionName) == true else { return nil }
+        return remote.machineName
+    }
+}
