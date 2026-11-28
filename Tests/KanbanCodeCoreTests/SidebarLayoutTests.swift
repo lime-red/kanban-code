@@ -44,6 +44,14 @@ struct SidebarLayoutTests {
         #expect(!s.sidebarCardOrder.contains { $0.id == "card_old" })
     }
 
+    @Test("On Hold cards keep a section of their own, before Backlog")
+    func onHoldSection() {
+        let s = state([link("card_hold", .onHold), link("card_back", .backlog)])
+        #expect(s.sidebarSections.map(\.kind) == [.column(.onHold), .column(.backlog)])
+        #expect(s.sidebarSections.first?.cards.map(\.id) == ["card_hold"])
+        #expect(s.sidebarSections.first?.kind.title == "On Hold")
+    }
+
     @Test("Empty sections are left out, except Backlog")
     func emptySections() {
         let s = state([link("card_done", .done)])

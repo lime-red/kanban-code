@@ -44,8 +44,9 @@ public struct SidebarSection: Equatable, Sendable {
 /// running now, then the columns in the phone's order with Backlog last.
 /// All Sessions is not listed; the board view keeps it.
 public enum SidebarLayout {
-    /// Columns after Pinned and Live.
-    public static let columnOrder: [KanbanCodeColumn] = [.waiting, .inProgress, .inReview, .done, .backlog]
+    /// Columns after Pinned and Live. On Hold (a fork column) sits with the
+    /// other parked work, just before Backlog.
+    public static let columnOrder: [KanbanCodeColumn] = [.waiting, .inProgress, .inReview, .done, .onHold, .backlog]
 
     /// `cardsByColumn` holds the unpinned top-level cards of each column in
     /// their board order. Empty sections are left out, except Backlog, which
