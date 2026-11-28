@@ -517,6 +517,11 @@ public final class MasterEngine {
                 }
 
                 store.dispatch(.launchCompleted(cardId: cardId, tmuxName: tmuxName, sessionLink: sessionLink, worktreeLink: worktreeLink, isRemote: isRemote))
+                if promptDeliveryError == nil, assistantReady, assistant == .claude, !prompt.isEmpty {
+                    confirmFirstPromptDelivery(
+                        cardId: cardId, prompt: prompt, imagePaths: images.compactMap(\.tempPath),
+                        detectedTranscript: sessionLink?.sessionPath, assistant: assistant)
+                }
                 if let promptDeliveryError {
                     if !assistantReady {
                         // Nothing reached the assistant: the prompt waits on
@@ -539,6 +544,33 @@ public final class MasterEngine {
                 store.dispatch(.launchFailed(cardId: cardId, error: BoxdCliAdapter.shortMessage(of: error)))
                 completion?(error.localizedDescription)
             }
+        }
+    }
+
+    /// Sent is not received (#45): a screen that looked ready, such as a
+    /// first-run notice, can take the keys and drop them. Watches the
+    /// transcript for the prompt; when it doesn't show, the prompt goes back
+    /// in the card's queue, not sent automatically, and the card says so.
+    private func confirmFirstPromptDelivery(
+        cardId: String, prompt: String, imagePaths: [String], detectedTranscript: String?, assistant: CodingAssistant
+    ) {
+        let store = self.store
+        Task {
+            let delivered = await PromptDeliveryCheck.waitForDelivery(sent: prompt, transcriptPath: {
+                await MainActor.run { store.state.links[cardId]?.sessionLink?.sessionPath } ?? detectedTranscript
+            })
+            guard !delivered else {
+                KanbanCodeLog.info("launch", "First prompt confirmed in the transcript for card=\(cardId.prefix(12))")
+                return
+            }
+            guard let link = store.state.links[cardId] else { return }
+            KanbanCodeLog.warn("launch", "First prompt not found in the transcript for card=\(cardId.prefix(12)); queued again")
+            store.dispatch(.addQueuedPrompt(
+                cardId: cardId,
+                prompt: QueuedPrompt(body: prompt, sendAutomatically: false,
+                                     imagePaths: imagePaths.isEmpty ? nil : imagePaths),
+                placement: .front))
+            store.dispatch(.setError(PromptDeliveryCheck.notDeliveredMessage(assistant: assistant, cardName: link.name)))
         }
     }
 
