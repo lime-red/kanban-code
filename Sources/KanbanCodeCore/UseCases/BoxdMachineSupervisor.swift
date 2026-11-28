@@ -1341,7 +1341,13 @@ public actor BoxdMachineSupervisor: RemoteMachineControl {
         _ = await AssistantLoginSync(runner: bridge, store: loginStore, remoteHome: runtime.remoteHome, machineName: machineName, accounts: loginAccounts).run()
 
         let transport = BridgeTmuxTransport(runner: bridge, remoteHome: runtime.remoteHome)
-        registry.setMachine(machineName, state: .connected, tmux: TmuxAdapter(transport: transport))
+        let machineTmux = TmuxAdapter(transport: transport)
+        registry.setMachine(machineName, state: .connected, tmux: machineTmux)
+        // Sessions still running there from before get the options too, not
+        // only the ones created from now on.
+        if MacTerminalBehaviour.enabledInSettings() {
+            await machineTmux.applyTerminalBehaviour(enabled: true)
+        }
         if host {
             await prepareSessions(machineName: machineName, bridge: bridge, remoteHome: runtime.remoteHome)
         }

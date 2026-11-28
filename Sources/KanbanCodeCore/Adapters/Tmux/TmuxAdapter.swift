@@ -97,6 +97,10 @@ public final class TmuxAdapter: TmuxManagerPort, @unchecked Sendable {
         if !result.succeeded {
             throw TmuxError.createFailed(name: name, message: result.stderr)
         }
+        // The server may have just started with tmux's defaults.
+        if MacTerminalBehaviour.enabledInSettings() {
+            await applyTerminalBehaviour(enabled: true)
+        }
 
         if let command, !command.isEmpty {
             if command.contains("\n") {
@@ -125,6 +129,15 @@ public final class TmuxAdapter: TmuxManagerPort, @unchecked Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .split(separator: "=", maxSplits: 1).dropFirst().first.map(String.init)
         _ = try? await runTmux(InheritedSessionEnvironment.tmuxUnsetArguments(serverTMPDIR: value))
+    }
+
+    /// Sets (or puts back) the server options of the Mac-style terminal
+    /// switch (`MacTerminalBehaviour`). Fails quietly, e.g. when no server
+    /// runs yet: `createSession` applies them to a new one.
+    public func applyTerminalBehaviour(enabled: Bool) async {
+        for arguments in MacTerminalBehaviour.tmuxCommands(enabled: enabled) {
+            _ = try? await runTmux(arguments)
+        }
     }
 
     public func killSession(name: String) async throws {

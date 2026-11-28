@@ -255,7 +255,10 @@ final class BatchedTerminalView: LocalProcessTerminalView {
     /// (it asked for the mouse), cmd+c goes to the program as a kitty-encoded
     /// super+c, so rush copies what was dragged over.
     override func copy(_ sender: Any) {
-        if (getSelection() ?? "").isEmpty, terminal.mouseMode != .off {
+        // rush only: tmux turns super+c into Alt+C (ESC c) for anything else,
+        // and Claude Code copies its own selection as it is made.
+        if (getSelection() ?? "").isEmpty, terminal.mouseMode != .off,
+           RushSessionName.isRush(kanbanSession ?? "") {
             send(txt: "\u{1b}[99;9u")
             return
         }
@@ -673,6 +676,15 @@ final class TerminalCache {
                 return nil
             }
 
+            // ⌘← / ⌘→: start and end of the line (Mac-style terminal).
+            let onlyCommand = event.modifierFlags
+                .intersection([.command, .option, .control, .shift]) == .command
+            if MacTerminalBehaviour.enabledInSettings(),
+               let bytes = MacTerminalKeys.bytes(keyCode: event.keyCode, onlyCommand: onlyCommand) {
+                terminal.send(bytes)
+                return nil
+            }
+
             guard let self else { return event }
 
             // Find the session for this terminal
@@ -901,6 +913,17 @@ final class TerminalCache {
     /// Get or create a terminal view for the given tmux session name.
     /// The process is NOT started here — call `startProcessIfNeeded` after layout
     /// so the terminal has a non-zero frame (avoids tmux SIGWINCH clear on resize from 0x0).
+    static func allowsMouseReporting(session: String, macStyle: Bool) -> Bool {
+        RushSessionName.isRush(session) || macStyle
+    }
+
+    /// Settings > General > Mac-style terminal, for the terminals open now.
+    func setMacTerminalBehaviour(_ enabled: Bool) {
+        for (session, terminal) in terminals {
+            terminal.allowMouseReporting = Self.allowsMouseReporting(session: session, macStyle: enabled)
+        }
+    }
+
     func terminal(for sessionName: String, frame: NSRect) -> BatchedTerminalView {
         if let existing = terminals[sessionName] {
             return existing
@@ -908,10 +931,13 @@ final class TerminalCache {
         let terminal = BatchedTerminalView(frame: frame)
         terminal.kanbanSession = sessionName
         // The assistant may ask for mouse tracking to select text on its
-        // own. The terminal keeps its native selection instead, and the
-        // wheel reaches tmux through the scroll monitor. rush draws its own
-        // scrollback, so its sessions get the mouse.
-        terminal.allowMouseReporting = RushSessionName.isRush(sessionName)
+        // own. Upstream keeps the terminal's native selection instead, and
+        // the wheel reaches tmux through the scroll monitor. rush draws its
+        // own scrollback, so its sessions get the mouse. With the Mac-style
+        // terminal switch on, the assistant gets it too, so its selection
+        // copies as it is made, with wrapped lines joined.
+        terminal.allowMouseReporting = Self.allowsMouseReporting(
+            session: sessionName, macStyle: MacTerminalBehaviour.enabledInSettings())
         terminal.lossless = RushSessionName.isRush(sessionName)
         // Dark terminal colors matching a real terminal
         terminal.nativeBackgroundColor = NSColor(red: 0.07, green: 0.07, blue: 0.07, alpha: 1.0)

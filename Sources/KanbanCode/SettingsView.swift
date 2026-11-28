@@ -848,6 +848,7 @@ struct GeneralSettingsView: View {
     @AppStorage("preferredEditorBundleId") private var editorBundleId: String = "dev.zed.Zed"
     @AppStorage("uiTextSize") private var uiTextSize: Int = 1
     @AppStorage("sessionDetailFontSize") private var sessionDetailFontSize: Double = Double(TerminalCache.defaultFontSize)
+    @AppStorage(MacTerminalBehaviour.enabledKey) private var macTerminalBehaviour = true
     @State private var installedEditors: [EditorDiscovery.Editor] = []
     @State private var showOnboarding = false
     @State private var mergeCommand: String = GitHubSettings.defaultMergeCommand
@@ -901,6 +902,22 @@ struct GeneralSettingsView: View {
                     .controlSize(.small)
                     .disabled(uiTextSize == 1 && sessionDetailFontSize == Double(TerminalCache.defaultFontSize))
                 }
+            }
+
+            Section("Terminal") {
+                Toggle("Mac-style terminal", isOn: $macTerminalBehaviour)
+                    .onChange(of: macTerminalBehaviour) { _, enabled in
+                        TerminalCache.shared.setMacTerminalBehaviour(enabled)
+                        Task { await AppServices.tmux.applyTerminalBehaviour(enabled: enabled) }
+                    }
+                Text("""
+                    Selecting text in Claude Code copies it, with wrapped lines joined, \
+                    and ⌘← / ⌘→ go to the start and end of the line, as in a Mac terminal app. \
+                    Sets tmux's focus-events and set-clipboard on the tmux server Kanban Code uses \
+                    (on this Mac and on connected machines), overriding those settings in ~/.tmux.conf.
+                    """)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Integrations") {
