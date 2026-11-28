@@ -548,8 +548,12 @@ struct NewTaskDialog: View {
     }
 
     /// True when the session runs on a machine: an ssh machine or boxd.
+    /// Asked without the project path: in the machine modes the path doesn't
+    /// decide it, and the path itself depends on the chosen machine
+    /// (`typedProjectPath`, `machineFolders`), so asking with it would recurse.
     private var runsOnBoxd: Bool {
-        remoteMode.runsOnMachines && effectiveRunRemotely
+        guard remoteMode.runsOnMachines, runRemotely else { return false }
+        return remoteOptions?.canRunRemotely(projectPath: nil) ?? hasRemoteConfig
     }
 
     private var commandPreview: String {
