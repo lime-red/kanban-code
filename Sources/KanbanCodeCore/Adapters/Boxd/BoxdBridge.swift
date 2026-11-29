@@ -134,6 +134,12 @@ public final class ProcessBridgeChannel: BridgeChannel, @unchecked Sendable {
     /// Reads a pipe on its own thread and hands over each complete line.
     /// Runs outside any actor so the blocking read never sits on the
     /// cooperative pool.
+    ///
+    /// Each read runs in its own autorelease pool. `availableData` returns
+    /// an autoreleased 16 KB `NSData`, and a `Thread` drains its pool only
+    /// when it exits, which a bridge's reader never does while the machine
+    /// is connected: without the inner pool every chunk the machine ever
+    /// sent stayed in memory (#44, about 170 MB an hour with five machines).
     private nonisolated static func readLines(
         from handle: FileHandle,
         onLine: @escaping @Sendable (String) -> Void,
@@ -142,16 +148,20 @@ public final class ProcessBridgeChannel: BridgeChannel, @unchecked Sendable {
         let thread = Thread {
             var buffer = Data()
             while true {
-                let chunk = handle.availableData
-                if chunk.isEmpty { break }
-                buffer.append(chunk)
-                while let newline = buffer.firstIndex(of: 0x0A) {
-                    let lineData = buffer[buffer.startIndex..<newline]
-                    buffer.removeSubrange(buffer.startIndex...newline)
-                    if let line = String(data: lineData, encoding: .utf8) {
-                        onLine(line)
+                let more: Bool = autoreleasepool {
+                    let chunk = handle.availableData
+                    if chunk.isEmpty { return false }
+                    buffer.append(chunk)
+                    while let newline = buffer.firstIndex(of: 0x0A) {
+                        let lineData = buffer[buffer.startIndex..<newline]
+                        buffer.removeSubrange(buffer.startIndex...newline)
+                        if let line = String(data: lineData, encoding: .utf8) {
+                            onLine(line)
+                        }
                     }
+                    return true
                 }
+                if !more { break }
             }
             if !buffer.isEmpty, let line = String(data: buffer, encoding: .utf8) {
                 onLine(line)
