@@ -50,7 +50,9 @@ final class MainThreadWatchdog: @unchecked Sendable {
             guard let self else { return }
             var stats = StallStats()
 
-            while self._isRunning.withLock({ $0 }) {
+            // This block never returns, so GCD's autorelease pool around it
+            // never drains; give each ping its own (see MemoryDiagnostics, #44).
+            while self._isRunning.withLock({ $0 }) { autoreleasepool {
                 let semaphore = DispatchSemaphore(value: 0)
                 let pingTime = CACurrentMediaTime()
 
@@ -69,7 +71,7 @@ final class MainThreadWatchdog: @unchecked Sendable {
                 }
 
                 Thread.sleep(forTimeInterval: self.checkInterval)
-            }
+            } }
         }
     }
 
