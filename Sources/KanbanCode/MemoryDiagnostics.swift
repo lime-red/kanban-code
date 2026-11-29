@@ -62,12 +62,19 @@ final class MemoryDiagnostics: @unchecked Sendable {
 
         // userInitiated, not utility: during heavy swap thrash utility threads
         // can be starved for minutes — exactly the window worth observing.
+        //
+        // This block never returns, so the autorelease pool GCD wraps around it
+        // never drains. Each pass needs its own: the periodic log reads a full
+        // `ps` table (~160 KB) through Foundation, and without a pool every one
+        // of those buffers stayed in memory, about 10 MB an hour (Gitea #44).
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             while self.isRunning.withLock({ $0 }) {
                 Thread.sleep(forTimeInterval: self.checkInterval)
-                guard let snapshot = Self.currentSnapshot() else { continue }
-                self.logIfNeeded(snapshot)
+                autoreleasepool {
+                    guard let snapshot = Self.currentSnapshot() else { return }
+                    self.logIfNeeded(snapshot)
+                }
             }
         }
 
