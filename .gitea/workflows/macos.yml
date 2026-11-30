@@ -47,7 +47,13 @@ jobs:
           GITEA_TOKEN: ${{ gitea.token }}
           REF: ${{ inputs.ref }}
           SWIFT_TEST_ARGS: ${{ inputs.swift_test_args }}
-          PASS_ENV: SWIFT_TEST_ARGS
+          # Pushes to main also build the app and publish it as the generic package
+          # kanban-code-app (version = short SHA). Install it on a Mac with
+          #   bash ~/macos-ci/bin/install-build lime/kanban-code-app --restart
+          BUILD_APP: ${{ gitea.event_name == 'push' && inputs.swift_test_args == '' && '1' || '' }}
+          UPLOAD_PACKAGE: ${{ gitea.event_name == 'push' && 'kanban-code-app' || '' }}
+          PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
+          PASS_ENV: SWIFT_TEST_ARGS BUILD_APP
           # A partial pass must not mark a branch commit green.
           STATUS_CONTEXT: ${{ inputs.swift_test_args != '' && 'macos / partial' || 'macos / build+test' }}
           VM_CPUS: '4'
