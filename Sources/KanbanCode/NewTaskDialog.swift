@@ -55,6 +55,12 @@ struct NewTaskDialog: View {
     @State private var restoredDraftAt: Date?
 
     var body: some View {
+        // Split in two so the type checker solves each half on its own: as
+        // one modifier chain it ran out of time on the CI compiler (#47).
+        followingChanges(of: form)
+    }
+
+    private var form: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("New Task")
                 .font(.app(.title3))
@@ -279,6 +285,12 @@ struct NewTaskDialog: View {
         .onReceive(NotificationCenter.default.publisher(for: .kanbanCodeSettingsChanged)) { _ in
             Task { await reloadServices() }
         }
+    }
+
+    /// Keeps the draft, the command preview and the remembered choices in step
+    /// with what the user changes in the form.
+    private func followingChanges(of content: some View) -> some View {
+        content
         .onChange(of: title) { scheduleDraftSave() }
         .onChange(of: prompt) {
             scheduleDraftSave()
