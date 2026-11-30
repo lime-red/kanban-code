@@ -29,4 +29,16 @@ echo '== swift test, in parallel, except the timing-sensitive suites'
 swift test --skip-build --skip "$SERIAL_TESTS" --skip "$SKIP_TESTS" || status=1
 echo "== swift test, one at a time: $SERIAL_TESTS"
 swift test --skip-build --no-parallel --filter "$SERIAL_TESTS" --skip "$SKIP_TESTS" || status=1
-exit $status
+[ "$status" = 0 ] || exit $status
+
+# The app itself, for installing on a Mac (BUILD_APP=1, set by the workflow on pushes to
+# main). tart-ci publishes it as the generic package kanban-code-app; install it with
+# common/macos-ci's bin/install-build lime/kanban-code-app. Signed ad hoc here:
+# install-build re-signs it with the installing Mac's own identity.
+if [ "${BUILD_APP:-}" = 1 ]; then
+  echo '== release app bundle'
+  # -o install-cli: it would point the VM's ~/.local/bin/kanban at this checkout.
+  make -o install-cli app PNPM=pnpm BUNDLE_DIR="$PWD/build/KanbanCode.app"
+  ditto -c -k --keepParent build/KanbanCode.app "$CI_ARTIFACTS/KanbanCode.zip"
+  echo "== KanbanCode.zip: $(du -h "$CI_ARTIFACTS/KanbanCode.zip" | cut -f1)"
+fi
