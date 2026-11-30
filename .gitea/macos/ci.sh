@@ -9,7 +9,9 @@ set -euo pipefail
 # a time, so they get a second, serial pass. A regex for swift test's --filter / --skip.
 # ClaudeTrustPromptTests waits on a fake pane's screens, and RemoteCardSearchTests expects
 # slow peers to be dropped within 5 s; both ran out of time in the parallel pass (run 2983).
-SERIAL_TESTS="${SERIAL_TESTS:-Vault|RemoteControlServerTests|ImagePasteTests|ImageSenderMultiAssistant|ClaudeTrustPromptTests|RemoteCardSearchTests}"
+# ChatRenderingPerformanceTests times a parse against 1 s, and ShellCommandDescriptorTests
+# counts the whole process's open descriptors, which parallel tests change (run 2987).
+SERIAL_TESTS="${SERIAL_TESTS:-Vault|RemoteControlServerTests|ImagePasteTests|ImageSenderMultiAssistant|ClaudeTrustPromptTests|RemoteCardSearchTests|ChatRenderingPerformanceTests|ShellCommandDescriptorTests}"
 # Skipped in the VM: RemoteControlServerTests' "events pushes at most once per push
 # interval" (eventsThrottle) expects a push within 1.2 s of 20 changes made 20 ms apart,
 # and in the VM the sleeps alone use up that window; it fails there every time.
