@@ -1,0 +1,55 @@
+# macOS build and test in a throwaway Tart VM on the build Mac (lazy_susan), through
+# common/macos-ci. It replaces .gitea/macos/run-macos-ci.sh on lime's Mac (#22).
+#
+# The VM work is .gitea/macos/ci.sh (and base.sh for the base VM). When the Mac or its
+# SSD is away, the runner is offline and the job waits in the queue; Gitea gives up on
+# it after 24 h.
+#
+# Fix branches don't carry this file. To check one, run this workflow from main
+# (Actions → macOS CI → Run workflow) with the branch as `ref`: the result is also
+# posted on that branch's commit as the status `macos / build+test`.
+name: macOS CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Package.swift'
+      - 'Package.resolved'
+      - 'Sources/**'
+      - 'Tests/**'
+      - 'LocalPackages/**'
+      - '.gitea/macos/**'
+      - '.gitea/workflows/macos.yml'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or commit to build (empty = the branch you run from)'
+        required: false
+        default: ''
+      swift_test_args:
+        description: 'One custom swift test pass instead of the full suite, e.g. --filter ByteSearch'
+        required: false
+        default: ''
+
+# A backlog of pushes (after the Mac has been away) builds only the newest.
+concurrency:
+  group: macos-${{ gitea.ref }}-${{ inputs.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: macos-tart
+    timeout-minutes: 150
+    steps:
+      - name: swift build and test in a Tart VM
+        env:
+          GITEA_TOKEN: ${{ gitea.token }}
+          REF: ${{ inputs.ref }}
+          SWIFT_TEST_ARGS: ${{ inputs.swift_test_args }}
+          PASS_ENV: SWIFT_TEST_ARGS
+          # A partial pass must not mark a branch commit green.
+          STATUS_CONTEXT: ${{ inputs.swift_test_args != '' && 'macos / partial' || 'macos / build+test' }}
+          VM_CPUS: '4'
+          VM_MEMORY: '5120'
+        run: bash ~/macos-ci/bin/tart-ci
