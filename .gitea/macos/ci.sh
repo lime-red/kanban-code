@@ -41,6 +41,8 @@ swift test --skip-build --no-parallel --filter "$SERIAL_TESTS" --skip "$SKIP_TES
 # install-build re-signs it with the installing Mac's own identity.
 if [ "${BUILD_APP:-}" = 1 ]; then
   echo '== release app bundle'
+  # node and pnpm come with the Tart image (Homebrew node@24, pnpm).
+  echo "node $(node --version), pnpm $(pnpm --version)"
   # -o install-cli: it would point the VM's ~/.local/bin/kanban at this checkout.
   make -o install-cli app PNPM=pnpm BUNDLE_DIR="$PWD/build/KanbanCode.app"
   ditto -c -k --keepParent build/KanbanCode.app "$CI_ARTIFACTS/KanbanCode.zip"
