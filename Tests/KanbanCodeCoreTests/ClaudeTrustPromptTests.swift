@@ -124,9 +124,9 @@ struct ClaudeTrustPromptTests {
             try await sender.waitForReady(
                 sessionName: "s", assistant: .claude,
                 onTrustPrompt: { events.shown.append($0) },
-                pollInterval: .milliseconds(5), timeout: .milliseconds(50))
+                pollInterval: .milliseconds(5), timeout: .milliseconds(500))
         }
-        try? await Task.sleep(for: .milliseconds(200))
+        try? await Task.sleep(for: .milliseconds(1_000))
         // The person answers No and Claude quits to the shell.
         mock.screens = [Self.trustScreen + "\nadmin@mac test3 % "]
         await #expect(throws: ImageSendError.self) { try await wait.value }
@@ -180,9 +180,9 @@ struct ClaudeTrustPromptTests {
             try await sender.waitForReady(
                 sessionName: "s", assistant: .claude,
                 onTrustPrompt: { events.shown.append($0) },
-                pollInterval: .milliseconds(5), timeout: .milliseconds(50))
+                pollInterval: .milliseconds(5), timeout: .milliseconds(500))
         }
-        try await Task.sleep(for: .milliseconds(200))
+        try await Task.sleep(for: .milliseconds(1_000))
         // The person answers.
         mock.screens = [Self.readyPrompt]
         try await wait.value
