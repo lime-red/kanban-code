@@ -148,7 +148,7 @@ public final class ProcessBridgeChannel: BridgeChannel, @unchecked Sendable {
         let thread = Thread {
             var buffer = Data()
             while true {
-                let more: Bool = autoreleasepool {
+                let more: Bool = drainingObjects {
                     let chunk = handle.availableData
                     if chunk.isEmpty { return false }
                     buffer.append(chunk)
@@ -172,6 +172,16 @@ public final class ProcessBridgeChannel: BridgeChannel, @unchecked Sendable {
         thread.name = "kanban.boxd.bridge.reader"
         thread.qualityOfService = .userInitiated
         thread.start()
+    }
+
+    /// Runs `body` in an autorelease pool where Foundation has one (Darwin);
+    /// Linux has no pools and frees the chunks without one.
+    private nonisolated static func drainingObjects<T>(_ body: () -> T) -> T {
+        #if canImport(ObjectiveC)
+        return autoreleasepool(invoking: body)
+        #else
+        return body()
+        #endif
     }
 
     private final class LineCollector: @unchecked Sendable {
