@@ -110,33 +110,47 @@ final class ImageDropNSView: NSView {
         registerForDraggedTypes([.png, .tiff, .fileURL])
     }
 
+    /// Whether the drag in progress was accepted in `draggingEntered`.
+    /// The pasteboard doesn't change during a drag, so `draggingUpdated`
+    /// (sent every time the pointer moves) reuses the answer.
+    private var acceptsCurrentDrag = false
+
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        guard accepts(sender.draggingPasteboard) else { return [] }
+        acceptsCurrentDrag = Self.accepts(sender.draggingPasteboard, takesFiles: onFileDrop != nil)
+        guard acceptsCurrentDrag else { return [] }
         onTargetChanged?(true)
         return .copy
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        accepts(sender.draggingPasteboard) ? .copy : []
+        acceptsCurrentDrag ? .copy : []
     }
 
-    private func accepts(_ pasteboard: NSPasteboard) -> Bool {
-        if onFileDrop != nil, !PromptFileDrafts.partition(fileURLs(in: pasteboard)).files.isEmpty { return true }
-        return extractImageData(from: pasteboard) != nil
+    /// Decides from the pasteboard's types and file names alone. It must not
+    /// read or convert image data: AppKit asks while the pointer is moving,
+    /// on the main thread, and converting a large image costs seconds and
+    /// hundreds of megabytes each time. The conversion happens once, on drop.
+    static func accepts(_ pasteboard: NSPasteboard, takesFiles: Bool) -> Bool {
+        if pasteboard.availableType(from: [.png, .tiff]) != nil { return true }
+        let split = PromptFileDrafts.partition(fileURLs(in: pasteboard))
+        if !split.images.isEmpty { return true }
+        return takesFiles && !split.files.isEmpty
     }
 
-    private func fileURLs(in pasteboard: NSPasteboard) -> [URL] {
+    private static func fileURLs(in pasteboard: NSPasteboard) -> [URL] {
         (pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]) ?? []
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
+        acceptsCurrentDrag = false
         onTargetChanged?(false)
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         onTargetChanged?(false)
+        acceptsCurrentDrag = false
         if let onFileDrop {
-            let split = PromptFileDrafts.partition(fileURLs(in: sender.draggingPasteboard))
+            let split = PromptFileDrafts.partition(Self.fileURLs(in: sender.draggingPasteboard))
             if !split.files.isEmpty {
                 onFileDrop(split.files)
                 for url in split.images {
@@ -151,6 +165,12 @@ final class ImageDropNSView: NSView {
     }
 
     private static func pngData(contentsOf url: URL) -> Data? {
+        // A PNG file is already what the drop hands on: no need to decode it.
+        if url.pathExtension.lowercased() == "png",
+           let data = try? Data(contentsOf: url),
+           NSBitmapImageRep(data: data) != nil {
+            return data
+        }
         guard let image = NSImage(contentsOf: url),
               let tiffData = image.tiffRepresentation,
               let rep = NSBitmapImageRep(data: tiffData) else { return nil }
@@ -164,13 +184,8 @@ final class ImageDropNSView: NSView {
            let png = rep.representation(using: .png, properties: [:]) {
             return png
         }
-        if let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL],
-           let url = urls.first,
-           let image = NSImage(contentsOf: url),
-           let tiffData = image.tiffRepresentation,
-           let rep = NSBitmapImageRep(data: tiffData),
-           let png = rep.representation(using: .png, properties: [:]) {
-            return png
+        if let url = PromptFileDrafts.partition(Self.fileURLs(in: pasteboard)).images.first {
+            return Self.pngData(contentsOf: url)
         }
         return nil
     }
