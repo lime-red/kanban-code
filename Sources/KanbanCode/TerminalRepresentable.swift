@@ -305,6 +305,19 @@ final class BatchedTerminalView: LocalProcessTerminalView {
         send(data: pasteEnd[0...])
     }
 
+    /// An image dropped on this terminal, delivered the way a paste of it
+    /// is: when the assistant can't read this Mac's clipboard, the image is
+    /// stored as a file where it runs and its path typed. False when the
+    /// image should go through this Mac's clipboard instead.
+    func deliverDroppedImage(_ data: Data, session: String) -> Bool {
+        guard case .upload(let route) = TerminalPastePlan.plan(
+            hasText: false, hasImage: true,
+            route: AppServices.terminalImageRoute(forSession: session),
+            isRush: RushSessionName.isRush(session)
+        ) else { return false }
+        return pasteImage(data, session: session, route: route)
+    }
+
     /// An image pasted into a terminal whose assistant can't read this
     /// Mac's clipboard: it runs somewhere else, or under rush. The bytes are
     /// stored as a file where it runs and the paste types the path of that
