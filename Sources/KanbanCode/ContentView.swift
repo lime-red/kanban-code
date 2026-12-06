@@ -848,6 +848,10 @@ struct ContentView: View {
                             }
                             return
                         }
+                        // The session runs on another machine, which can't read
+                        // this Mac's clipboard: the image goes there as a file.
+                        if TerminalCache.shared.terminal(for: sessionName, frame: .zero)
+                            .deliverDroppedImage(imageData, session: sessionName) { return }
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setData(imageData, forType: .png)
                         Task {
