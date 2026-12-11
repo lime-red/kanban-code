@@ -48,6 +48,11 @@ public enum SidebarLayout {
     /// other parked work, just before Backlog.
     public static let columnOrder: [KanbanCodeColumn] = [.waiting, .inProgress, .inReview, .done, .onHold, .backlog]
 
+    /// Columns whose cards stay in their own section even while their
+    /// session runs. A card is put on hold with its session left open, so
+    /// under Live's rule the On Hold section would almost never show (#40).
+    public static let keepsLiveCards: Set<KanbanCodeColumn> = [.onHold]
+
     /// `cardsByColumn` holds the unpinned top-level cards of each column in
     /// their board order. Empty sections are left out, except Backlog, which
     /// stays as the place to drop and refresh tasks.
@@ -59,7 +64,8 @@ public enum SidebarLayout {
     ) -> [SidebarSection] {
         var out: [SidebarSection] = []
         if !pinned.isEmpty { out.append(SidebarSection(kind: .pinned, cards: pinned)) }
-        let live = columnOrder.flatMap { cardsByColumn[$0] ?? [] }.filter(isLive).sorted { a, b in
+        let live = columnOrder.filter { !keepsLiveCards.contains($0) }
+            .flatMap { cardsByColumn[$0] ?? [] }.filter(isLive).sorted { a, b in
             let busyA = isBusy(a), busyB = isBusy(b)
             if busyA != busyB { return busyA }
             let timeA = a.link.lastActivity ?? a.link.updatedAt

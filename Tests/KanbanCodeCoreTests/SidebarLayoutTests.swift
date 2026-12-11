@@ -52,6 +52,18 @@ struct SidebarLayoutTests {
         #expect(s.sidebarSections.first?.kind.title == "On Hold")
     }
 
+    @Test("An On Hold card whose session still runs stays under On Hold, not Live")
+    func onHoldCardWithRunningSession() {
+        var hold = link("card_hold", .onHold)
+        hold.tmuxLink = TmuxLink(sessionName: "t-hold")
+        var waiting = link("card_wait", .waiting)
+        waiting.tmuxLink = TmuxLink(sessionName: "t-wait")
+        let s = state([hold, waiting], live: ["t-hold", "t-wait"])
+        #expect(s.sidebarSections.map(\.kind) == [.live, .column(.onHold), .column(.backlog)])
+        #expect(s.sidebarSections.first?.cards.map(\.id) == ["card_wait"])
+        #expect(s.sidebarSections[1].cards.map(\.id) == ["card_hold"])
+    }
+
     @Test("Empty sections are left out, except Backlog")
     func emptySections() {
         let s = state([link("card_done", .done)])
