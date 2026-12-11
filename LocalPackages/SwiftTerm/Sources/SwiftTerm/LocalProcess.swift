@@ -522,7 +522,9 @@ public class LocalProcess {
         io = nil
         childfd = -1
 
-        if shellPid != 0 {
+        // A child that already exited was reaped, so its pid may belong to
+        // another process by now: only signal one that still runs.
+        if shellPid != 0 && running {
             kill(shellPid, SIGTERM)
         }
 

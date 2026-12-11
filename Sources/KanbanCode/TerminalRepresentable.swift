@@ -1234,6 +1234,21 @@ final class TerminalCache {
         }
     }
 
+    /// Drops the cached terminal of `sessionName` when its attach script has
+    /// finished (it gave up and printed "Session ended.", or tmux exited), so
+    /// the next `terminal(for:)` starts a fresh attach. A resume reuses the
+    /// session name (`claude-<session id>`), so without this the drawer kept
+    /// showing the old, dead terminal over a session that runs (#25, #46).
+    @discardableResult
+    func discardIfEnded(_ sessionName: String) -> Bool {
+        guard startedSessions.contains(sessionName),
+              let terminal = terminals[sessionName],
+              !terminal.process.running else { return false }
+        KanbanCodeLog.info("terminal-view", "replacing ended terminal session=\(sessionName)")
+        remove(sessionName)
+        return true
+    }
+
     /// Check if a terminal exists for this session.
     func has(_ sessionName: String) -> Bool {
         terminals[sessionName] != nil
@@ -1358,6 +1373,14 @@ final class TerminalContainerNSView: NSView {
 
     /// Ensure a terminal for `sessionName` is attached to this container.
     func ensureTerminal(for sessionName: String) {
+        // A session shown in the drawer (opened, resumed, relaunched) gets a
+        // live attach, not a terminal whose script already ended. This runs
+        // for a session the container already holds too: a resume keeps the
+        // card's session name, so the list the container gets is unchanged.
+        if TerminalCache.shared.discardIfEnded(sessionName) {
+            managedSessions.removeAll { $0 == sessionName }
+            needsLayout = true
+        }
         guard !managedSessions.contains(sessionName) else { return }
         let terminal = TerminalCache.shared.terminal(for: sessionName, frame: bounds)
         terminal.githubBaseURL = githubBaseURL
